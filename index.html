@@ -99,6 +99,10 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:'Segoe UI',sans-ser
   .invitem{width:44px;height:44px}
   #joyBase{left:16px;bottom:calc(70px + env(safe-area-inset-bottom, 0px))}
 }
+#btn-inv-close {
+    cursor: pointer; /* Убедимся, что кнопка кликабельная */
+    pointer-events: auto; /* Разрешаем события клика */
+}
 </style>
 </head>
 <body>
@@ -184,6 +188,7 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:'Segoe UI',sans-ser
     <h3>Инвентарь</h3>
     <p>Кликни по блоку — он встанет в выбранный слот хотбара (1–9). E — закрыть.</p>
     <div id="invgrid"></div>
+    <button class="mcbtn" id="btn-inv-close" style="width:100%">✕ Закрыть</button>
   </div>
 </div>
 
@@ -615,7 +620,7 @@ let texPending = 0;
 function texLoaded() {
   if (--texPending > 0) return;
   try {
-    for (const id of [1, 2, 3, 4, 6, 8, 10, 11, 12, 15, 22, 23, 27]) TYPES[id].mats.forEach(m => m.map.needsUpdate = true);
+    for (const id of [1, 2, 3, 4, 6, 8, 10, 11, 12, 14, 15, 22, 23, 27]) TYPES[id].mats.forEach(m => m.map.needsUpdate = true);
     for (const id in TYPES) TYPES[id].url = TYPES[id].icon.toDataURL();
 
     refreshCounts();
@@ -906,6 +911,9 @@ for (const id of Object.keys(TYPES)) {
   it.onclick = () => { hotbarSlots[selSlot] = +id; refreshCounts(); };
   invGrid.appendChild(it);
 }
+('btn-inv-close').onclick = () => toggleInv(false);
+document.getElementById('btn-inv-close').onclick = () => toggleInv(false);
+invEl.addEventListener('click', e => { if (e.target === invEl) toggleInv(false); });
 function refreshCounts() {
 [...hotbarEl.children].slice(0, 9).forEach((s, i) => {
     const id = hotbarSlots[i];
@@ -1458,12 +1466,14 @@ addEventListener('wheel', e => {
 
 let invOpen = false;
 function toggleInv(open) {
-  invOpen = open;
-  invEl.style.display = open ? 'flex' : 'none';
-  if (touchMode) document.getElementById('touchui').style.display = open ? 'none' : 'block';
-  if (open) document.exitPointerLock();
-  else lockPointer();
+    console.log('toggleInv вызывается с параметром:', open);
+    invOpen = open;
+    invEl.style.display = open ? 'flex' : 'none';
+    if (touchMode) document.getElementById('touchui').style.display = open ? 'none' : 'block';
+    if (open) document.exitPointerLock();
+    else lockPointer();
 }
+
 function die() {
   dead = true;
   vel.set(0, 0, 0);
@@ -1524,6 +1534,7 @@ $('btn-ctlmode').onclick = () => {
 
 const joyZone = $('joyZone'), joyBase = $('joyBase'), joyKnob = $('joyKnob');
 let joyTouch = null;
+let lookTouch = null, lookLast = null;
 const joy = { x: 0, y: 0 };
 const KNOB0 = 31, JMAX = 55;             // центр ручки и радиус хода
 
@@ -1566,7 +1577,7 @@ document.addEventListener('touchstart', e => {
   if (!touchMode || gameState !== 'playing' || invOpen) return;
   for (const t of e.changedTouches) {
     const el = document.elementFromPoint(t.clientX, t.clientY);
-    if (el && (el.closest('#joyZone') || el.closest('.tbtn'))) continue;
+    if (el && (el.closest('#joyZone') || el.closest('.tbtn') || el.closest('#hotbar'))) continue;
     if (lookTouch === null) {
       lookTouch = t.identifier;
       lookLast = { x: t.clientX, y: t.clientY };
@@ -1696,6 +1707,50 @@ function buildPanorama() {
   pos.y = getHeight(8, 8) + 7;           // камера парит над рельефом
   pitch = -0.15; yaw = 0;
 }
+    document.addEventListener('DOMContentLoaded', () => {
+        const closeBtn = document.getElementById('btn-inv-close');
+        
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                console.log('Нажата кнопка закрытия инвентаря');
+                toggleInv(false);
+            });
+        } else {
+            console.error('Кнопка закрытия инвентаря не найдена в DOM');
+        }
+        
+        const invEl = document.getElementById('inv');
+        if (invEl) {
+            invEl.addEventListener('click', (e) => {
+                if (e.target === invEl) {
+                    console.log('Клик по затемненному фону');
+                    toggleInv(false);
+                }
+            });
+        }
+    });    document.addEventListener('DOMContentLoaded', () => {
+        const closeBtn = document.getElementById('btn-inv-close');
+        
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                console.log('Нажата кнопка закрытия инвентаря');
+                toggleInv(false);
+            });
+        } else {
+            console.error('Кнопка закрытия инвентаря не найдена в DOM');
+        }
+        
+        const invEl = document.getElementById('inv');
+        if (invEl) {
+            invEl.addEventListener('click', (e) => {
+                if (e.target === invEl) {
+                    console.log('Клик по затемненному фону');
+                    toggleInv(false);
+                }
+            });
+        }
+    });
+
 
 buildPanorama();
 refreshContinue();
@@ -1705,6 +1760,7 @@ animate();
 // звук нажатия кнопок меню
 document.querySelectorAll('.mcbtn').forEach(b =>
   b.addEventListener('click', playClick));
+
 </script>
 </body>
 </html>
