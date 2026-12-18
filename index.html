@@ -78,10 +78,10 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:'Segoe UI',sans-ser
   canvas{touch-action:none}
 #touchui{position:fixed;inset:0;display:none;z-index:4;pointer-events:none}
 #joyZone{position:absolute;left:0;bottom:0;width:45%;height:60%;pointer-events:auto;touch-action:none}
-#joyBase{position:absolute;width:110px;height:110px;border-radius:50%;
-  border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.25);display:none}
-#joyKnob{position:absolute;width:48px;height:48px;border-radius:50%;
-  background:rgba(255,255,255,.45);display:none}
+#joyBase{position:absolute;left:30px;bottom:30px;width:110px;height:110px;
+  border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.25)}
+#joyKnob{position:absolute;left:31px;top:31px;width:48px;height:48px;border-radius:50%;
+  background:rgba(255,255,255,.45)}
 .tbtn{position:absolute;width:56px;height:56px;border-radius:50%;
   background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.5);
   color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;
@@ -96,7 +96,9 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:'Segoe UI',sans-ser
   #tbtn-break{bottom:80px !important;right:78px !important}
   #tbtn-place{bottom:80px !important;right:16px !important}
   #joyZone{width:40%;height:50%}
-  .invitem{width:44px;height:44px}}
+  .invitem{width:44px;height:44px}
+  #joyBase{left:16px;bottom:calc(70px + env(safe-area-inset-bottom, 0px))}
+}
 </style>
 </head>
 <body>
@@ -168,10 +170,11 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:'Segoe UI',sans-ser
 </div>
 
 <div id="touchui">
-  <div id="joyZone"><div id="joyBase"></div><div id="joyKnob"></div></div>
+  <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
   <div class="tbtn" id="tbtn-jump" style="right:24px;bottom:90px">⬆</div>
   <div class="tbtn" id="tbtn-break" style="right:96px;bottom:24px">⛏</div>
   <div class="tbtn" id="tbtn-place" style="right:24px;bottom:24px">🧱</div>
+
 </div>
 
 <div id="crosshair"></div>
@@ -887,6 +890,11 @@ for (let i = 0; i < hotbarSlots.length; i++) {
   slot.onclick = () => select(i);
   hotbarEl.appendChild(slot);
 }
+const invBtn = document.createElement('div');
+invBtn.className = 'slot';
+invBtn.innerHTML = '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px">🎒</span>';
+invBtn.onclick = () => { if (gameState === 'playing') toggleInv(!invOpen); };
+hotbarEl.appendChild(invBtn);
 const invEl = document.getElementById('inv');
 const invGrid = document.getElementById('invgrid');
 for (const id of Object.keys(TYPES)) {
@@ -899,7 +907,7 @@ for (const id of Object.keys(TYPES)) {
   invGrid.appendChild(it);
 }
 function refreshCounts() {
-  [...hotbarEl.children].forEach((s, i) => {
+[...hotbarEl.children].slice(0, 9).forEach((s, i) => {
     const id = hotbarSlots[i];
     s.style.backgroundImage = `url(${TYPES[id].url})`;
     s.title = TYPES[id].name;
@@ -1515,27 +1523,24 @@ $('btn-ctlmode').onclick = () => {
 };
 
 const joyZone = $('joyZone'), joyBase = $('joyBase'), joyKnob = $('joyKnob');
-let joyTouch = null, lookTouch = null, lookLast = null;
-const joyOrigin = { x: 0, y: 0 };
-const joy = { x: 0, y: 0 };              // направление джойстика, −1…1
+let joyTouch = null;
+const joy = { x: 0, y: 0 };
+const KNOB0 = 31, JMAX = 55;             // центр ручки и радиус хода
 
 function moveJoy(t) {
-  const dx = t.clientX - joyOrigin.x, dy = t.clientY - joyOrigin.y;
-  const max = 55, len = Math.hypot(dx, dy) || 1;
-  const cl = Math.min(len, max) / len;
-  joy.x = dx * cl / max;
-  joy.y = -dy * cl / max;                // вверх экрана = вперёд
-  joyBase.style.left = (joyOrigin.x - 55) + 'px';
-  joyBase.style.top = (joyOrigin.y - 55) + 'px';
-  joyKnob.style.left = (joyOrigin.x - 24 + dx * cl) + 'px';
-  joyKnob.style.top = (joyOrigin.y - 24 + dy * cl) + 'px';
+  const r = joyBase.getBoundingClientRect();
+  const dx = t.clientX - (r.left + 55), dy = t.clientY - (r.top + 55);
+  const len = Math.hypot(dx, dy) || 1;
+  const cl = Math.min(len, JMAX) / len;
+  joy.x = dx * cl / JMAX;
+  joy.y = -dy * cl / JMAX;
+  joyKnob.style.left = (KNOB0 + dx * cl) + 'px';
+  joyKnob.style.top = (KNOB0 + dy * cl) + 'px';
 }
 joyZone.addEventListener('touchstart', e => {
   if (joyTouch !== null) return;
   const t = e.changedTouches[0];
   joyTouch = t.identifier;
-  joyOrigin.x = t.clientX; joyOrigin.y = t.clientY;
-  joyBase.style.display = joyKnob.style.display = 'block';
   moveJoy(t);
   e.preventDefault();
 }, { passive: false });
@@ -1548,11 +1553,13 @@ const joyEnd = e => {
   for (const t of e.changedTouches)
     if (t.identifier === joyTouch) {
       joyTouch = null; joy.x = joy.y = 0;
-      joyBase.style.display = joyKnob.style.display = 'none';
+      joyKnob.style.left = KNOB0 + 'px';
+      joyKnob.style.top = KNOB0 + 'px';
     }
 };
 joyZone.addEventListener('touchend', joyEnd);
 joyZone.addEventListener('touchcancel', joyEnd);
+
 
 // обзор — палец по остальной части экрана
 document.addEventListener('touchstart', e => {
@@ -1605,8 +1612,6 @@ $('tbtn-place').addEventListener('touchstart', e => {
   e.preventDefault(); e.stopPropagation();
   if (gameState === 'playing') placeBlock();
 }, { passive: false });
-
-
 
 // ================== ЦИКЛ ИГРЫ ==================
 const clock = new THREE.Clock();
